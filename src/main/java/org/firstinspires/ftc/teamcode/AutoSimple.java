@@ -71,7 +71,7 @@ public class AutoSimple extends LinearOpMode {
      * Move for a specific duration
      */
     private void move(double y, double x, double r, double duration) {
-        move(y, x, r);
+        move(-y, x, r);
         delay(duration);
         stopDriveMotors();
     }
@@ -164,28 +164,33 @@ public class AutoSimple extends LinearOpMode {
         if (opModeIsActive()) {
             // START OF AUTO SEQUENCE
 
-            // 1. Turn on shooter
-            setShooterVelocity(targetVelocity);
+//            // 1. Turn on shooter
+//            setShooterVelocity(targetVelocity);
+//
+//            // 2. Turn on elevator
+//            setElevatorPower(elevatorPower);
+//            delay(2.0);
+//
+//            // 3. Turn on intake servo motors
+//            setIntakeServos(1.0);
+//
+//            // Wait for 3 seconds to allow mechanisms to run
+//            delay(3.0);
+//
+//            // 4. Turn off all motors
+//            setShooterVelocity(0);
+//            setElevatorPower(0);
+//            intakeMotor.setPower(0);
+//            setIntakeServos(0);
+//            stopDriveMotors();
 
-            // 2. Turn on elevator
-            setElevatorPower(elevatorPower);
-            delay(2.0);
 
-            // 3. Turn on intake servo motors
-            setIntakeServos(1.0);
-
-            // Wait for 3 seconds to allow mechanisms to run
-            delay(3.0);
-
-            // 4. Turn off all motors
-            setShooterVelocity(0);
-            setElevatorPower(0);
-            intakeMotor.setPower(0);
-            setIntakeServos(0);
-            stopDriveMotors();
-
-            // 5. Move forward (using positive Y for forward)
-            move(0.5, 0, 0, 1.5);
+            //move forward
+            move(0.5, 0, 0, 1);
+            //go to right
+            move(0, 0.5, 0, 1);
+            //move backward
+            move(-0.5, 0, 0, 1);
 
             telemetry.addData("Status", "Autonomous Complete");
             telemetry.update();

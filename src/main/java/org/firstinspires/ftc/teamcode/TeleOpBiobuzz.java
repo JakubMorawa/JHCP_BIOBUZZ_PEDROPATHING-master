@@ -54,7 +54,7 @@ public class TeleOpBiobuzz extends LinearOpMode {
 
     // --- Settings & Toggles ---
     private double elevatorPower = 0.75;
-    private int targetVelocity = 1250;
+    private int targetVelocity = 1200;
     private int robotDirection = -1;
     
     // Default to Robot-Centric (false). Change to true if you prefer Field-Centric at start.
@@ -62,7 +62,7 @@ public class TeleOpBiobuzz extends LinearOpMode {
     private double speedMultiplier = 1.0;  // For precision mode
     
     // --- PIDF Tuning ---
-    private double P = 130, I = 2, F = 17;
+    private double P = 100, I = 1, F = 17;
     private final double[] changeList = {10, 1, 0.1, 0.01};
     private int changeListIndex = 0;
 
@@ -224,7 +224,7 @@ public class TeleOpBiobuzz extends LinearOpMode {
         // Cubic scaling (input^3) gives much better precision at low stick values
         // while still maintaining 100% speed at the full stick push.
         if (Math.abs(input) < 0.05) return 0; // Small deadzone
-        return input * input * input;
+        return input;
     }
 
     private void handlePIDFTuning() {
