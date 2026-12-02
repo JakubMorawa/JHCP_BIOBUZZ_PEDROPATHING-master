@@ -7,38 +7,38 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
-import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 @Autonomous(name = "AutoSimple", group = "Robot")
 public class AutoSimple extends LinearOpMode {
-    // Control Hub Motors
+    // Control Hub Drive Motors
     private DcMotor leftFront = null;
     private DcMotor leftBack = null;
     private DcMotor rightFront = null;
     private DcMotor rightBack = null;
 
-    // Expansion Hub Motors
+    // Expansion Hub Mechanism Motors
     private DcMotor intakeMotor = null;
     private DcMotor elevatorMotor = null;
-    private DcMotorEx shooterMotor = null; // Changed to DcMotorEx to match TeleOp
+    private DcMotorEx shooterMotor = null;
 
     // Servos
     private CRServo rightIntake = null;
     private CRServo leftIntake = null;
 
-    TestBenchIMU bench = new TestBenchIMU();
+    private TestBenchIMU imu = new TestBenchIMU();
+    private final ElapsedTime runtime = new ElapsedTime();
 
-    private ElapsedTime runtime = new ElapsedTime();
-
-    // Constants from TeleOpBiobuzz
+    // Configuration Settings (Synced with TeleOpBiobuzz)
     private double elevatorPower = 0.75;
-    private int targetVelocity = 1250;
-    private double P = 130;
-    private double I = 2;
-    private double F = 17;
+    private int targetVelocity = 1200;
+    
+    // PIDF Parameters
+    private double pParameter = 100;
+    private double iParameter = 1;
+    private double fParameter = 17;
 
-    // Constants for odometry
+    // Constants for odometry (if needed for future use)
     final double COUNTS_PER_REV = 1900.0;
     final double WHEEL_DIAMETER_INCHES = 1.88976;
     final double INCHES_PER_COUNT = (Math.PI * WHEEL_DIAMETER_INCHES) / COUNTS_PER_REV;
@@ -47,31 +47,34 @@ public class AutoSimple extends LinearOpMode {
     // ----------------- Helper Methods -----------------
 
     /**
-     * Movement logic imported from TeleOpBiobuzz
+     * Core Mecanum movement math.
+     * @param forward  Forward/Backward power
+     * @param strafe   Left/Right strafe power
+     * @param rotation Clockwise/Counter-clockwise rotation power
      */
-    private void move(double y, double x, double r) {
-        double leftFrontPower = y + x - r;
-        double leftBackPower = y - x - r;
-        double rightFrontPower = y - x + r;
-        double rightBackPower = y + x + r;
+    private void applyDrivePowers(double forward, double strafe, double rotation) {
+        double leftFrontPower  = forward + strafe - rotation;
+        double leftBackPower   = forward - strafe - rotation;
+        double rightFrontPower = forward - strafe + rotation;
+        double rightBackPower  = forward + strafe + rotation;
 
-        double magnitude = 1.0;
-        magnitude = Math.max(magnitude, Math.abs(leftFrontPower));
-        magnitude = Math.max(magnitude, Math.abs(leftBackPower));
-        magnitude = Math.max(magnitude, Math.abs(rightFrontPower));
-        magnitude = Math.max(magnitude, Math.abs(rightBackPower));
+        // Normalization to ensure no power exceeds 1.0
+        double maxPower = Math.max(1.0, Math.abs(leftFrontPower));
+        maxPower = Math.max(maxPower, Math.abs(leftBackPower));
+        maxPower = Math.max(maxPower, Math.abs(rightFrontPower));
+        maxPower = Math.max(maxPower, Math.abs(rightBackPower));
 
-        leftFront.setPower(leftFrontPower / magnitude);
-        leftBack.setPower(leftBackPower / magnitude);
-        rightFront.setPower(rightFrontPower / magnitude);
-        rightBack.setPower(rightBackPower / magnitude);
+        leftFront.setPower(leftFrontPower / maxPower);
+        leftBack.setPower(leftBackPower / maxPower);
+        rightFront.setPower(rightFrontPower / maxPower);
+        rightBack.setPower(rightBackPower / maxPower);
     }
 
     /**
-     * Move for a specific duration
+     * Move for a specific duration.
      */
-    private void move(double y, double x, double r, double duration) {
-        move(-y, x, r);
+    private void move(double forward, double strafe, double rotation, double duration) {
+        applyDrivePowers(forward, strafe, rotation);
         delay(duration);
         stopDriveMotors();
     }
@@ -83,25 +86,21 @@ public class AutoSimple extends LinearOpMode {
         rightBack.setPower(0);
     }
 
+    /**
+     * Precise delay that yields CPU and prevents "Empty body" warnings.
+     */
     private void delay(double seconds) {
         runtime.reset();
         while (opModeIsActive() && runtime.seconds() < seconds) {
-            // Idle
+            idle(); // Yields CPU to other threads
         }
     }
 
-    // Helper functions for robot mechanisms matching TeleOpBiobuzz logic
-    private void setIntakePower(double power) {
-        intakeMotor.setPower(power);
-    }
-
+    // Mechanism Helpers
     private void setElevatorPower(double power) {
         elevatorMotor.setPower(power);
     }
 
-    /**
-     * Sets shooter velocity using PIDF values from TeleOp
-     */
     private void setShooterVelocity(int velocity) {
         shooterMotor.setVelocity(velocity);
     }
@@ -113,12 +112,9 @@ public class AutoSimple extends LinearOpMode {
         }
     }
 
-    /**
-     * Imported PIDF logic from TeleOpBiobuzz
-     */
-    public void setPIDFValues() {
-        PIDFCoefficients pidfCoefficients = new PIDFCoefficients(P, I, 0.0, F);
-        shooterMotor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
+    public void applyShooterPIDF() {
+        PIDFCoefficients pidf = new PIDFCoefficients(pParameter, iParameter, 0.0, fParameter);
+        shooterMotor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidf);
     }
 
 
@@ -126,26 +122,32 @@ public class AutoSimple extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        // Initialize hardware
-        bench.init(hardwareMap);
+        // Initialize Hardware
+        imu.init(hardwareMap);
 
         rightIntake = hardwareMap.get(CRServo.class, "rightIntake");
-        leftIntake = hardwareMap.get(CRServo.class, "leftIntake");
+        leftIntake  = hardwareMap.get(CRServo.class, "leftIntake");
 
-        leftFront = hardwareMap.get(DcMotor.class, "leftFront");
-        leftBack = hardwareMap.get(DcMotor.class, "leftBack");
+        leftFront  = hardwareMap.get(DcMotor.class, "leftFront");
+        leftBack   = hardwareMap.get(DcMotor.class, "leftBack");
         rightFront = hardwareMap.get(DcMotor.class, "rightFront");
-        rightBack = hardwareMap.get(DcMotor.class, "rightBack");
+        rightBack  = hardwareMap.get(DcMotor.class, "rightBack");
 
-        intakeMotor = hardwareMap.get(DcMotor.class, "intakeMotor");
+        intakeMotor   = hardwareMap.get(DcMotor.class, "intakeMotor");
         elevatorMotor = hardwareMap.get(DcMotor.class, "elevatorMotor");
-        shooterMotor = hardwareMap.get(DcMotorEx.class, "shooterMotor");
+        shooterMotor  = hardwareMap.get(DcMotorEx.class, "shooterMotor");
 
-        // Set up shooter as in TeleOp
+        // Set drive motors to BRAKE for better control
+        DcMotor[] driveMotors = {leftFront, leftBack, rightFront, rightBack};
+        for (DcMotor motor : driveMotors) {
+            motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        }
+
+        // Shooter Setup
         shooterMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        setPIDFValues();
+        applyShooterPIDF();
 
-        // Set Directions to match TeleOpBiobuzz
+        // Motor Directions
         leftFront.setDirection(DcMotorSimple.Direction.REVERSE);
         leftBack.setDirection(DcMotorSimple.Direction.REVERSE);
         rightFront.setDirection(DcMotorSimple.Direction.FORWARD);
@@ -155,42 +157,35 @@ public class AutoSimple extends LinearOpMode {
         elevatorMotor.setDirection(DcMotorSimple.Direction.REVERSE);
         shooterMotor.setDirection(DcMotorSimple.Direction.REVERSE);
 
-
         telemetry.addData("Status", "Initialized and Ready");
         telemetry.update();
 
         waitForStart();
 
         if (opModeIsActive()) {
-            // START OF AUTO SEQUENCE
+            // --- START OF AUTO SEQUENCE ---
 
-//            // 1. Turn on shooter
+            // 1. Turn on mechanisms (Shooter, Elevator, Feed Servos)
 //            setShooterVelocity(targetVelocity);
-//
-//            // 2. Turn on elevator
 //            setElevatorPower(elevatorPower);
-//            delay(2.0);
+//            delay(2.0); // Wait for shooter to spin up
 //
-//            // 3. Turn on intake servo motors
-//            setIntakeServos(1.0);
+//            setIntakeServos(1.0); // Feed the shooter
+//            delay(3.0); // Run for 3 seconds
 //
-//            // Wait for 3 seconds to allow mechanisms to run
-//            delay(3.0);
-//
-//            // 4. Turn off all motors
-//            setShooterVelocity(0);
+//            // 2. Turn off all mechanisms
+//            shooterMotor.setPower(0);
 //            setElevatorPower(0);
 //            intakeMotor.setPower(0);
 //            setIntakeServos(0);
-//            stopDriveMotors();
 
-
-            //move forward
-            move(0.5, 0, 0, 1);
-            //go to right
-            move(0, 0.5, 0, 1);
-            //move backward
-            move(-0.5, 0, 0, 1);
+            // 3. Drive Maneuvers
+            // Forward
+            move(0.5, 0, 0, 1.0);
+            // Strafe Right
+            move(0, 0.5, 0, 1.0);
+            // Backward
+            move(-0.5, 0, 0, 1.0);
 
             telemetry.addData("Status", "Autonomous Complete");
             telemetry.update();
