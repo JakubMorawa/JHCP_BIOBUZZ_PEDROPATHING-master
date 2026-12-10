@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.CRServo;
+import com.qualcomm.robotcore.hardware.Servo;
 
 /**
  * TeleOp Controls for BioBuzz:
@@ -39,6 +40,8 @@ public class TeleOpBiobuzz extends LinearOpMode {
     TestBenchIMU imu = new TestBenchIMU();
     private CRServo rightIntake = null;
     private CRServo leftIntake = null;
+
+    private Servo armServo = null;
     
     // Control hub drive motors
     private DcMotor leftFront;
@@ -57,11 +60,14 @@ public class TeleOpBiobuzz extends LinearOpMode {
     private int driveInversion = -1; // Toggles front/back for robot-centric
     
     // Default to Robot-Centric (false). Change to true if you prefer Field-Centric at start.
-    private boolean isFieldCentric = false; 
+    private boolean isFieldCentric = false;
+
+    private boolean lastXState = false;
+    private boolean armDown = false;
     private double speedMultiplier = 1.0;
     
     // --- PIDF Tuning Variables ---
-    private double pCoeff = 80, iCoeff = 1, fCoeff = 17;
+    private double pCoeff = 80, iCoeff = 1, fCoeff = 7;
     private final double[] tuningSteps = {10, 1, 0.1, 0.01};
     private int stepIndex = 0;
 
@@ -70,6 +76,8 @@ public class TeleOpBiobuzz extends LinearOpMode {
         imu.init(hardwareMap);
         rightIntake = hardwareMap.get(CRServo.class, "rightIntake");
         leftIntake = hardwareMap.get(CRServo.class, "leftIntake");
+        armServo = hardwareMap.get(Servo.class, "armServo");
+
         leftFront = hardwareMap.get(DcMotor.class, "leftFront");
         leftBack = hardwareMap.get(DcMotor.class, "leftBack");
         rightFront = hardwareMap.get(DcMotor.class, "rightFront");
@@ -140,6 +148,16 @@ public class TeleOpBiobuzz extends LinearOpMode {
                 intakeMotor.setPower(0);
             }
 
+            // ARM SERVO (x)
+            if(gamepad1.x) {
+
+                armServo.setPosition(0);
+
+            }else {
+                    armServo.setPosition(10);
+                }
+
+
             // --- SHOOTER (Triggers) ---
             if (gamepad1.right_trigger > 0.1) {
                 shooterMotor.setDirection(DcMotorSimple.Direction.REVERSE);
@@ -177,7 +195,6 @@ public class TeleOpBiobuzz extends LinearOpMode {
 
     /**
      * Sets the ZeroPowerBehavior for all drive motors.
-     * Typically used to set motors to BRAKE for more precise stopping.
      */
     private void setDriveZeroPowerBehavior(DcMotor.ZeroPowerBehavior behavior) {
         DcMotor[] driveMotors = {leftFront, leftBack, rightFront, rightBack};
@@ -237,13 +254,14 @@ public class TeleOpBiobuzz extends LinearOpMode {
 
     private void updateTelemetry() {
         telemetry.addData("Drive Mode", isFieldCentric ? "FIELD-CENTRIC" : "ROBOT-CENTRIC");
-        telemetry.addData("Speed Mode", speedMultiplier < 1.0 ? "PRECISION (40%)" : "FULL SPEED");
+        telemetry.addData("Movement", "%.2f, %.2f, %.2f", gamepad1.left_stick_x, gamepad1.left_stick_y, gamepad1.right_stick_x);
         telemetry.addLine("--- Shooter ---");
         telemetry.addData("Vel (Target/Actual)", "%d / %.1f", targetVelocity, shooterMotor.getVelocity());
         telemetry.addData("PIDF", "P:%.1f I:%.1f F:%.1f", pCoeff, iCoeff, fCoeff);
         telemetry.addData("Tuning Increment", tuningSteps[stepIndex]);
         telemetry.addLine("--- Drive ---");
         telemetry.addData("Heading", "%.2f", imu.getHeading());
+        telemetry.addData("arm down", armDown);
         telemetry.update();
     }
 
