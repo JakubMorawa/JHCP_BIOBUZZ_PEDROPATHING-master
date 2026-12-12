@@ -34,9 +34,9 @@ public class AutoSimple extends LinearOpMode {
     private int targetVelocity = 1200;
     
     // PIDF Parameters
-    private double pParameter = 100;
+    private double pParameter = 80;
     private double iParameter = 1;
-    private double fParameter = 17;
+    private double fParameter = 7;
 
     // Constants for odometry (if needed for future use)
     final double COUNTS_PER_REV = 1900.0;
@@ -92,7 +92,7 @@ public class AutoSimple extends LinearOpMode {
     private void delay(double seconds) {
         runtime.reset();
         while (opModeIsActive() && runtime.seconds() < seconds) {
-            idle(); // Yields CPU to other threads
+            //idle(); // Yields CPU to other threads
         }
     }
 
@@ -163,29 +163,16 @@ public class AutoSimple extends LinearOpMode {
         waitForStart();
 
         if (opModeIsActive()) {
-            // --- START OF AUTO SEQUENCE ---
-
-            // 1. Turn on mechanisms (Shooter, Elevator, Feed Servos)
-//            setShooterVelocity(targetVelocity);
-//            setElevatorPower(elevatorPower);
-//            delay(2.0); // Wait for shooter to spin up
-//
-//            setIntakeServos(1.0); // Feed the shooter
-//            delay(3.0); // Run for 3 seconds
-//
-//            // 2. Turn off all mechanisms
-//            shooterMotor.setPower(0);
-//            setElevatorPower(0);
-//            intakeMotor.setPower(0);
-//            setIntakeServos(0);
-
-            // 3. Drive Maneuvers
+            // --- AUTO SEQUENCE ---
             // Forward
             move(0.5, 0, 0, 1.0);
+            delay(0.5);
             // Strafe Right
-            move(0, 0.5, 0, 1.0);
+            move(0, -0.5, 0, 1.0);
+            delay(0.5);
             // Backward
             move(-0.5, 0, 0, 1.0);
+            delay(0.5);
 
             telemetry.addData("Status", "Autonomous Complete");
             telemetry.update();

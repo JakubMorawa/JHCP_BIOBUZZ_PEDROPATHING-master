@@ -4,8 +4,8 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 @Autonomous(name = "AutoShoot", group = "Robot")
@@ -19,7 +19,7 @@ public class AutoShoot extends LinearOpMode {
     // Expansion Hub Motors
     private DcMotor intakeMotor = null;
     private DcMotor elevatorMotor = null;
-    private DcMotor shooterMotor = null;
+    private DcMotorEx shooterMotor = null;
 
     // Servos
     private CRServo rightIntake = null;
@@ -34,6 +34,9 @@ public class AutoShoot extends LinearOpMode {
     final double COUNTS_PER_REV = 1900.0;
     final double WHEEL_DIAMETER_INCHES = 1.88976;
     final double INCHES_PER_COUNT = (Math.PI * WHEEL_DIAMETER_INCHES) / COUNTS_PER_REV;
+
+    // Variables
+    private int targetVelocity = 1350;
 
 
     // ----------------- Helper Methods -----------------
@@ -68,44 +71,12 @@ public class AutoShoot extends LinearOpMode {
         stopDriveMotors();
     }
 
-    private void moveAtAngle(double angleDegrees, double speed, double duration) {
-        double radians = Math.toRadians(angleDegrees);
-        double y = Math.sin(radians) * speed;
-        double x = Math.cos(radians) * speed;
-        move(y, x, 0, duration);
-    }
-
-    private void moveByOdometry(double targetStrafeInches, double targetForwardInches) {
-        int startStrafeTicks = rightFront.getCurrentPosition();
-        int targetStrafeTicks = (int) (targetStrafeInches / INCHES_PER_COUNT);
-
-        int startForwardTicks = leftFront.getCurrentPosition();
-        int targetForwardTicks = (int) (targetForwardInches / INCHES_PER_COUNT);
-
-        // Strafe phase
-        while (opModeIsActive() && Math.abs(rightFront.getCurrentPosition() - startStrafeTicks) < Math.abs(targetStrafeTicks)) {
-            move(0, Math.signum(targetStrafeInches) * FORWARD_SPEED, 0);
-            telemetry.addData("Strafe Ticks", rightFront.getCurrentPosition());
-            telemetry.update();
-        }
-
-        // Forward phase
-        while (opModeIsActive() && Math.abs(leftFront.getCurrentPosition() - startForwardTicks) < Math.abs(targetForwardTicks)) {
-            move(Math.signum(targetForwardInches) * FORWARD_SPEED, 0, 0);
-            telemetry.addData("Forward Ticks", leftFront.getCurrentPosition());
-            telemetry.update();
-        }
-        stopDriveMotors();
-    }
-
     private void stopDriveMotors() {
         leftFront.setPower(0);
         rightFront.setPower(0);
         leftBack.setPower(0);
         rightBack.setPower(0);
     }
-
-
 
     private void delay(double seconds) {
         runtime.reset();
@@ -115,18 +86,6 @@ public class AutoShoot extends LinearOpMode {
     }
 
     // Helper functions for robot mechanisms
-    private void intakeOn(double power) {
-        intakeMotor.setPower(power);
-    }
-
-    private void elevatorOn(double power) {
-        elevatorMotor.setPower(power);
-    }
-
-    private void shooterOn(double power) {
-        shooterMotor.setPower(power);
-    }
-
     private void setIntakeServos(double power) {
         if (rightIntake != null && leftIntake != null) {
             rightIntake.setPower(-power);
@@ -152,9 +111,10 @@ public class AutoShoot extends LinearOpMode {
 
         intakeMotor = hardwareMap.get(DcMotor.class, "intakeMotor");
         elevatorMotor = hardwareMap.get(DcMotor.class, "elevatorMotor");
-        shooterMotor = hardwareMap.get(DcMotor.class, "shooterMotor");
+        shooterMotor = hardwareMap.get(DcMotorEx.class, "shooterMotor");
 
-
+        // Set shooter to run using encoder for velocity control
+        shooterMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         // Set Directions to match TeleOpBiobuzz
         leftFront.setDirection(DcMotorSimple.Direction.REVERSE);
@@ -173,25 +133,38 @@ public class AutoShoot extends LinearOpMode {
         waitForStart();
 
         if (opModeIsActive()) {
-            // START OF AUTO SEQUENCE
+            // 1. Shooter motor goes to target velocity (1400) for 3 seconds
+            shooterMotor.setVelocity(targetVelocity);
+            delay(3.0);
 
-            // Example: Move forward for 1.5 seconds at half speed
-
-            // Example: Turn on shooter and intake servos
-            shooterOn(0.7);
+            // 2. Activate the intake servos for 1 seconds
             setIntakeServos(1.0);
-            delay(2);
-            elevatorOn(1);
-            delay(5.0);
+            delay(1.0);
+
+            // 3. Turn on the elevator for 5 seconds
+            elevatorMotor.setPower(0.3);
+            delay(7.0);
+
+            //fail safe
+            elevatorMotor.setPower(-0.6);
+            delay(0.2);
+
+            elevatorMotor.setPower(1);
+            delay(4.0);
 
 
-            // Stop everything
-            elevatorOn(0);
-            shooterOn(0);
+            // 4. Deactivate all motors
+            shooterMotor.setVelocity(0);
+            elevatorMotor.setPower(0);
+            intakeMotor.setPower(0);
             setIntakeServos(0);
-            move(-0.6, 0, 0, 0.7);
+            stopDriveMotors();
 
-            move(0, 0.6, 0, 3);
+            // 5. Wait for a little
+            delay(1.0);
+
+            // 6. Move forward only one second
+            move(0.4, 0, 0, 1.0);
 
             telemetry.addData("Status", "Autonomous Complete");
             telemetry.update();

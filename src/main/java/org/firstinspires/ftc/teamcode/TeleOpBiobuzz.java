@@ -8,6 +8,9 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.acmerobotics.dashboard.config.Config;
+import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
+import com.acmerobotics.dashboard.FtcDashboard;
 
 /**
  * TeleOp Controls for BioBuzz:
@@ -33,6 +36,7 @@ import com.qualcomm.robotcore.hardware.Servo;
  * - Right Bumper: Cycle Increment (10, 1, 0.1, 0.01)
  * - A Button: Apply/Save PIDF values
  */
+@Config
 @TeleOp(name = "TeleOp BioBuzz", group = "Test")
 public class TeleOpBiobuzz extends LinearOpMode {
 
@@ -56,7 +60,7 @@ public class TeleOpBiobuzz extends LinearOpMode {
 
     // --- Settings & Toggles ---
     private final double elevatorPower = 0.75;
-    private int targetVelocity = 1400;
+    private int targetVelocity = 1350;
     private int driveInversion = -1; // Toggles front/back for robot-centric
     
     // Default to Robot-Centric (false). Change to true if you prefer Field-Centric at start.
@@ -67,12 +71,13 @@ public class TeleOpBiobuzz extends LinearOpMode {
     private double speedMultiplier = 1.0;
     
     // --- PIDF Tuning Variables ---
-    private double pCoeff = 80, iCoeff = 1, fCoeff = 7;
+    public static double pCoeff = 150, iCoeff = 20, fCoeff = -6;
     private final double[] tuningSteps = {10, 1, 0.1, 0.01};
     private int stepIndex = 0;
 
     @Override
     public void runOpMode() {
+        FtcDashboard dashboard = FtcDashboard.getInstance();
         imu.init(hardwareMap);
         rightIntake = hardwareMap.get(CRServo.class, "rightIntake");
         leftIntake = hardwareMap.get(CRServo.class, "leftIntake");
@@ -149,13 +154,14 @@ public class TeleOpBiobuzz extends LinearOpMode {
             }
 
             // ARM SERVO (x)
-            if(gamepad1.x) {
-
-                armServo.setPosition(0);
-
-            }else {
-                    armServo.setPosition(10);
-                }
+            if(gamepad1.xWasPressed()){
+                armDown = !armDown;
+            }
+            if(armDown){
+                armServo.setPosition(0.70);
+            }else{
+                armServo.setPosition(1.2);
+            }
 
 
             // --- SHOOTER (Triggers) ---
@@ -170,8 +176,8 @@ public class TeleOpBiobuzz extends LinearOpMode {
             }
 
             // Adjust target velocity
-            if (gamepad1.dpadLeftWasPressed()) targetVelocity -= 50;
-            if (gamepad1.dpadRightWasPressed()) targetVelocity += 50;
+            if (gamepad1.dpadLeftWasPressed()) targetVelocity -= 25;
+            if (gamepad1.dpadRightWasPressed()) targetVelocity += 25;
 
             // --- 4. INTAKE SERVOS (Bumpers) ---
             if (gamepad1.right_bumper) {
@@ -190,6 +196,11 @@ public class TeleOpBiobuzz extends LinearOpMode {
 
             // --- 6. TELEMETRY ---
             updateTelemetry();
+
+            TelemetryPacket packet = new TelemetryPacket();
+            packet.put("Target Velocity", targetVelocity);
+            packet.put("Current Velocity", shooterMotor.getVelocity());
+            dashboard.sendTelemetryPacket(packet);
         }
     }
 
@@ -261,7 +272,7 @@ public class TeleOpBiobuzz extends LinearOpMode {
         telemetry.addData("Tuning Increment", tuningSteps[stepIndex]);
         telemetry.addLine("--- Drive ---");
         telemetry.addData("Heading", "%.2f", imu.getHeading());
-        telemetry.addData("arm down", armDown);
+        telemetry.addData("arm down", gamepad1.x);
         telemetry.update();
     }
 
