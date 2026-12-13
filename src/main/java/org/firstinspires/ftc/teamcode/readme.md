@@ -27,26 +27,21 @@ It starts in robot-centric drive mode.
 ### Gamepad 1 - Driver
 
 | Control | Action |
-
+|---|---|
 | Left stick X | Strafe left/right |
 | Left stick Y | Drive forward/backward |
 | Right stick X | Rotate left/right |
-
 | Right trigger | Run shooter forward at the target velocity |
 | Left trigger | Run shooter in reverse at the target velocity |
-
 | Back | Toggle robot-centric and field-centric drive |
 | Start | Reinitialize and reset the IMU heading |
-
 | D-pad Up | Reverse the robot-centric front direction |
 | D-pad Left | Reduce shooter target velocity by 25 |
 | D-pad Right | Increase shooter target velocity by 25 |
-
 | A | Run the intake motor inward |
 | B | Raise elevator and run intake inward |
 | Y | Lower elevator and run intake outward |
 | X | Toggle the arm servo between its two positions |
-
 | Right bumper | Run intake servos inward |
 | Left bumper | Run intake servos outward |
 
