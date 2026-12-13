@@ -18,7 +18,7 @@ import com.acmerobotics.dashboard.FtcDashboard;
  * Gamepad 1 (Driver):
  * - Left Stick: Strafe (X) and Forward/Backward (Y)
  * - Right Stick: Rotation (X)
- * - Left Trigger (Hold): Precision Mode (40% Speed) AND Shooter Reverse
+ * - Left Trigger (Hold): Shooter Reverse
  * - Right Trigger (Hold): Shooter Forward (target velocity)
  * - Back Button: Toggle Field-Centric vs Robot-Centric
  * - Start Button: Reset IMU Heading (sets current front as "forward")

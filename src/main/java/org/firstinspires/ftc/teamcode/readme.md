@@ -1,131 +1,162 @@
-## TeamCode Module
+# BioBuzz TeamCode
 
-Welcome!
+This folder contains the FTC OpModes for the BioBuzz robot. The two main
+competition programs are:
 
-This module, TeamCode, is the place where you will write/paste the code for your team's
-robot controller App. This module is currently empty (a clean slate) but the
-process for adding OpModes is straightforward.
+- [TeleOpBiobuzz.java](TeleOpBiobuzz.java) - driver-controlled mode
+- [AutoShoot.java](AutoShoot.java) - autonomous shooting and park routine
 
-## Creating your own OpModes
+## Running an OpMode
 
-The easiest way to create your own OpMode is to copy a Sample OpMode and make it your own.
+1. Build and install the Robot Controller app.
+2. Connect the robot and confirm all configured hardware is powered and
+   detected.
+3. On the Driver Station, select the desired OpMode:
+   - **TeleOp BioBuzz** for driver control
+   - **AutoShoot** for the autonomous routine
+4. Initialize the OpMode, wait for the start button, and then press Start.
 
-Sample opmodes exist in the FtcRobotController module.
-To locate these samples, find the FtcRobotController module in the "Project/Android" tab.
+---
 
-Expand the following tree elements:
- FtcRobotController/java/org.firstinspires.ftc.robotcontroller/external/samples
+## TeleOp BioBuzz
 
-### Naming of Samples
+The TeleOp OpMode provides mecanum driving, intake and elevator control,
+shooter velocity control, an arm servo, and optional shooter PIDF tuning.
+It starts in robot-centric drive mode.
 
-To gain a better understanding of how the samples are organized, and how to interpret the
-naming system, it will help to understand the conventions that were used during their creation.
+### Gamepad 1 - Driver
 
-These conventions are described (in detail) in the sample_conventions.md file in this folder.
+| Control | Action |
 
-To summarize: A range of different samples classes will reside in the java/external/samples.
-The class names will follow a naming convention which indicates the purpose of each class.
-The prefix of the name will be one of the following:
+| Left stick X | Strafe left/right |
+| Left stick Y | Drive forward/backward |
+| Right stick X | Rotate left/right |
 
-Basic:  	This is a minimally functional OpMode used to illustrate the skeleton/structure
-            of a particular style of OpMode.  These are bare bones examples.
+| Right trigger | Run shooter forward at the target velocity |
+| Left trigger | Run shooter in reverse at the target velocity |
 
-Sensor:    	This is a Sample OpMode that shows how to use a specific sensor.
-            It is not intended to drive a functioning robot, it is simply showing the minimal code
-            required to read and display the sensor values.
+| Back | Toggle robot-centric and field-centric drive |
+| Start | Reinitialize and reset the IMU heading |
 
-Robot:	    This is a Sample OpMode that assumes a simple two-motor (differential) drive base.
-            It may be used to provide a common baseline driving OpMode, or
-            to demonstrate how a particular sensor or concept can be used to navigate.
+| D-pad Up | Reverse the robot-centric front direction |
+| D-pad Left | Reduce shooter target velocity by 25 |
+| D-pad Right | Increase shooter target velocity by 25 |
 
-Concept:	This is a sample OpMode that illustrates performing a specific function or concept.
-            These may be complex, but their operation should be explained clearly in the comments,
-            or the comments should reference an external doc, guide or tutorial.
-            Each OpMode should try to only demonstrate a single concept so they are easy to
-            locate based on their name.  These OpModes may not produce a drivable robot.
+| A | Run the intake motor inward |
+| B | Raise elevator and run intake inward |
+| Y | Lower elevator and run intake outward |
+| X | Toggle the arm servo between its two positions |
 
-After the prefix, other conventions will apply:
+| Right bumper | Run intake servos inward |
+| Left bumper | Run intake servos outward |
 
-* Sensor class names are constructed as:    Sensor - Company - Type
-* Robot class names are constructed as:     Robot - Mode - Action - OpModetype
-* Concept class names are constructed as:   Concept - Topic - OpModetype
+Shooter target velocity is initialized to **1350**. The Driver Station
+telemetry reports the target velocity, actual velocity, PIDF coefficients,
+drive mode, heading, and arm state.
 
-Once you are familiar with the range of samples available, you can choose one to be the
-basis for your own robot.  In all cases, the desired sample(s) needs to be copied into
-your TeamCode module to be used.
+### Gamepad 2 - Shooter Tuning
 
-This is done inside Android Studio directly, using the following steps:
+| Control | Action |
+|---|---|
+| D-pad Right | Increase P |
+| D-pad Left | Decrease P |
+| D-pad Up | Increase F |
+| D-pad Down | Decrease F |
+| Right bumper | Cycle tuning increment: 10, 1, 0.1, 0.01 |
 
- 1) Locate the desired sample class in the Project/Android tree.
+Tuning changes are applied immediately to the shooter motor encoder velocity
+mode. I is fixed at `20`; D is fixed at `0`.
 
- 2) Right click on the sample class and select "Copy"
+---
 
- 3) Expand the  TeamCode/java folder
+## AutoShoot
 
- 4) Right click on the org.firstinspires.ftc.teamcode folder and select "Paste"
+**AutoShoot** is a timed autonomous routine. It does not use odometry or
+path planning for positioning; all motion and mechanism timing is controlled
+by elapsed time.
 
- 5) You will be prompted for a class name for the copy.
-    Choose something meaningful based on the purpose of this class.
-    Start with a capital letter, and remember that there may be more similar classes later.
+### Autonomous sequence
 
-Once your copy has been created, you should prepare it for use on your robot.
-This is done by adjusting the OpMode's name, and enabling it to be displayed on the
-Driver Station's OpMode list.
+1. The shooter is set to target velocity `1350` and spins for 3 seconds.
+2. The intake servos run inward for 1 second.
+3. The elevator runs upward at 30% power for 7 seconds.
+4. A 0.2-second reverse pulse is run to clear the mechanism.
+5. The elevator runs at full power for 4 seconds.
+6. The shooter, elevator, intake, and intake servos stop.
+7. The robot waits for 1 second.
+8. The robot drives forward at 40% power for 1 second.
 
-Each OpMode sample class begins with several lines of code like the ones shown below:
+The `TestBenchIMU` is initialized, but this specific autonomous routine does
+not use the IMU for its movement or turns.
 
-```
- @TeleOp(name="Template: Linear OpMode", group="Linear Opmode")
- @Disabled
-```
+### Timed movement
 
-The name that will appear on the driver station's "opmode list" is defined by the code:
- ``name="Template: Linear OpMode"``
-You can change what appears between the quotes to better describe your opmode.
-The "group=" portion of the code can be used to help organize your list of OpModes.
+`move(y, x, r, duration)` applies mecanum wheel powers and stops the drive
+motors after the requested duration:
 
-As shown, the current OpMode will NOT appear on the driver station's OpMode list because of the
-  ``@Disabled`` annotation which has been included.
-This line can simply be deleted , or commented out, to make the OpMode visible.
+- `y`: forward/backward
+- `x`: strafe left/right
+- `r`: rotation
 
+The routine currently finishes by calling `move(0.4, 0, 0, 1.0)`.
 
+---
 
-## ADVANCED Multi-Team App management:  Cloning the TeamCode Module
+## Hardware Configuration
 
-In some situations, you have multiple teams in your club and you want them to all share
-a common code organization, with each being able to *see* the others code but each having
-their own team module with their own code that they maintain themselves.
+The names below must match the device names in the FTC Robot Controller
+configuration.
 
-In this situation, you might wish to clone the TeamCode module, once for each of these teams.
-Each of the clones would then appear along side each other in the Android Studio module list,
-together with the FtcRobotController module (and the original TeamCode module).
+### Control Hub
 
-Selective Team phones can then be programmed by selecting the desired Module from the pulldown list
-prior to clicking to the green Run arrow.
+| Name | FTC type | Use |
+|---|---|---|
+| `leftFront` | DcMotor | Left-front drive |
+| `leftBack` | DcMotor | Left-back drive |
+| `rightFront` | DcMotor | Right-front drive |
+| `rightBack` | DcMotor | Right-back drive |
 
-Warning:  This is not for the inexperienced Software developer.
-You will need to be comfortable with File manipulations and managing Android Studio Modules.
-These changes are performed OUTSIDE of Android Studios, so close Android Studios before you do this.
- 
-Also.. Make a full project backup before you start this :)
+### Expansion Hub
 
-To clone TeamCode, do the following:
+| Name | FTC type | Use |
+|---|---|---|
+| `intakeMotor` | DcMotor | Roller/intake |
+| `elevatorMotor` | DcMotor | Elevator |
+| `shooterMotor` | DcMotorEx | Shooter with encoder velocity control |
 
-Note: Some names start with "Team" and others start with "team".  This is intentional.
+### Servos
 
-1)  Using your operating system file management tools, copy the whole "TeamCode"
-    folder to a sibling folder with a corresponding new name, eg: "Team0417".
+| Name | FTC type | Use |
+|---|---|---|
+| `rightIntake` | CRServo | Intake wheel, right side |
+| `leftIntake` | CRServo | Intake wheel, left side |
+| `armServo` | Servo | Arm position |
 
-2)  In the new Team0417 folder, delete the TeamCode.iml file.
+The drive motor directions and mechanism directions are configured in
+`TeleOpBiobuzz` and repeated in `AutoShoot` so that the mechanisms operate
+consistently in both modes.
 
-3)  the new Team0417 folder, rename the "src/main/java/org/firstinspires/ftc/teamcode" folder
-    to a matching name with a lowercase 'team' eg:  "team0417".
+---
 
-4)  In the new Team0417/src/main folder, edit the "AndroidManifest.xml" file, change the line that contains
-         package="org.firstinspires.ftc.teamcode"
-    to be
-         package="org.firstinspires.ftc.team0417"
+## Before a Match
 
-5)  Add:    include ':Team0417' to the "/settings.gradle" file.
-    
-6)  Open up Android Studios and clean out any old files by using the menu to "Build/Clean Project""
+- Verify the IMU initialization and correct the robot-facing direction.
+- Confirm that the intake, elevator, shooter, and arm move in the expected
+  directions.
+- Test the shooter with the target velocity and tune P/F if necessary.
+- Set the robot in its intended autonomous starting position.
+- Test `AutoShoot` from the wall or field setup used for the match.
+- Because `AutoShoot` is timed, recheck it after changes to floor surface,
+  battery charge, or robot weight.
+
+## Troubleshooting
+
+- **Robot moves in the wrong direction:** Check the four motor directions and
+  the robot-centric front toggle.
+- **Field-centric drive is incorrect:** Reinitialize by pressing Start on
+  gamepad 1.
+- **Shooter is too fast or too slow:** Adjust the target velocity with
+  D-pad Left/Right or tune P and F with gamepad 2.
+- **Mechanism is missing or the OpMode fails to initialize:** Confirm that
+  every hardware name above exactly matches the Robot Controller
+  configuration.
