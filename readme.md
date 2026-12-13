@@ -3,8 +3,8 @@
 This folder contains the FTC OpModes for the BioBuzz robot. The two main
 competition programs are:
 
-- [TeleOpBiobuzz.java](TeleOpBiobuzz.java) - driver-controlled mode
-- [AutoShoot.java](AutoShoot.java) - autonomous shooting and park routine
+- [TeleOpBiobuzz.java](src/main/java/org/firstinspires/ftc/teamcode/TeleOpBiobuzz.java) - driver-controlled mode
+- [AutoShoot.java](src/main/java/org/firstinspires/ftc/teamcode/AutoShoot.java) - autonomous shooting and park routine
 
 ## Running an OpMode
 
